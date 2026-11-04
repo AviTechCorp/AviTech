@@ -21,7 +21,8 @@ import {
     setDoc,
     updateDoc
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { ADMIN_EMAIL, auth, db } from './firebase-config.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
+import { ADMIN_EMAIL, auth, db, firebaseApp } from './firebase-config.js';
 import { DEFAULT_SITE_CONTENT } from './site-content.js';
 
 const gate = document.getElementById('adminGate');
@@ -45,7 +46,14 @@ let content = structuredClone(DEFAULT_SITE_CONTENT);
 let contentDirty = false;
 let currentTheme = localStorage.getItem('avitech-theme') || 'dark';
 let unsubscribeInquiries;
+let unsubscribeReviews;
+let unsubscribeReviewContacts;
 let selectedInquiry;
+let selectedReview;
+let latestReviews = [];
+let reviewContactsById = new Map();
+let hasLoadedReviewContacts = false;
+const sendReviewReplyEmail = httpsCallable(getFunctions(firebaseApp, 'us-central1'), 'sendReviewReplyEmail');
 
 function applyTheme(theme) {
     currentTheme = theme === 'light' ? 'light' : 'dark';
@@ -121,7 +129,7 @@ function navigateToView() {
     const rawHash = window.location.hash.slice(1);
     const homepageSection = rawHash.startsWith('homepage-') ? rawHash.slice('homepage-'.length) : null;
     const requestedView = homepageSection ? 'homepage' : rawHash;
-    const validViews = ['overview', 'homepage', 'products', 'inquiries', 'settings'];
+    const validViews = ['overview', 'homepage', 'products', 'inquiries', 'reviews', 'settings'];
     const view = validViews.includes(requestedView) ? requestedView : 'overview';
     document.querySelectorAll('[data-view-panel]').forEach(panel => {
         panel.hidden = panel.dataset.viewPanel !== view;
@@ -137,6 +145,7 @@ function navigateToView() {
         homepage: homepageSection ? sectionLabels[homepageSection] || 'Homepage content' : 'Homepage content',
         products: 'Live products',
         inquiries: 'Enquiries',
+        reviews: 'Reviews & ratings',
         settings: 'Settings'
     }[view];
     saveContentButton.hidden = view !== 'homepage';
@@ -538,6 +547,141 @@ document.getElementById('deleteInquiryButton').addEventListener('click', async e
     }
 });
 
+function renderAdminReviews() {
+    const list = document.getElementById('reviewAdminList');
+    list.replaceChildren();
+    document.getElementById('reviewCount').textContent = String(latestReviews.length);
+    document.getElementById('reviewListCount').textContent = `${latestReviews.length} ${latestReviews.length === 1 ? 'review' : 'reviews'}`;
+    if (!hasLoadedReviewContacts) return;
+    if (!latestReviews.length) {
+        const empty = document.createElement('p');
+        empty.className = 'panel-intro inquiry-empty';
+        empty.textContent = 'No product reviews yet. Reviews from the website will appear here.';
+        list.append(empty);
+        return;
+    }
+
+    latestReviews.forEach(review => {
+        const nameButton = document.createElement('button');
+        nameButton.type = 'button';
+        nameButton.className = 'inquiry-name review-name';
+        nameButton.textContent = review.name;
+        nameButton.setAttribute('aria-label', `Open ${review.rating} star review from ${review.name}`);
+        const stars = document.createElement('span');
+        stars.className = 'review-name-stars';
+        stars.textContent = `${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}`;
+        stars.setAttribute('aria-hidden', 'true');
+        nameButton.append(stars);
+        nameButton.addEventListener('click', () => openAdminReviewDetails(review));
+        list.append(nameButton);
+    });
+}
+
+function openAdminReviewDetails(review) {
+    selectedReview = { ...review };
+    const contact = reviewContactsById.get(review.id);
+    const createdAt = review.createdAt?.toDate?.();
+    document.getElementById('adminReviewName').textContent = review.name;
+    document.getElementById('adminReviewDate').textContent = createdAt
+        ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt)
+        : 'Just received';
+    document.getElementById('adminReviewProduct').textContent = `Product: ${review.productName}`;
+    document.getElementById('adminReviewStars').textContent = `${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}`;
+    document.getElementById('adminReviewStars').setAttribute('aria-label', `${review.rating} out of 5 stars`);
+    document.getElementById('adminReviewComment').textContent = review.comment;
+    document.getElementById('adminReviewReply').value = review.reply || '';
+    document.getElementById('adminReviewReplyStatus').textContent = '';
+
+    const contacts = document.getElementById('adminReviewContacts');
+    contacts.replaceChildren();
+    if (contact?.email) {
+        const email = document.createElement('a');
+        email.href = `mailto:${contact.email}`;
+        email.textContent = contact.email;
+        email.setAttribute('aria-label', `Email reviewer ${review.name}`);
+        contacts.append(email);
+    } else {
+        const unavailable = document.createElement('span');
+        unavailable.textContent = 'Reviewer email is unavailable.';
+        contacts.append(unavailable);
+    }
+
+    document.getElementById('adminReviewDialog').showModal();
+}
+
+document.getElementById('closeAdminReview').addEventListener('click', () => {
+    document.getElementById('adminReviewDialog').close();
+});
+document.getElementById('adminReviewDialog').addEventListener('click', event => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+document.getElementById('adminReviewReplyForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!selectedReview) return;
+    const reply = document.getElementById('adminReviewReply').value.trim();
+    const button = document.getElementById('sendReviewReplyButton');
+    const replyStatus = document.getElementById('adminReviewReplyStatus');
+    replyStatus.textContent = '';
+    if (!reply || reply.length > 2000) {
+        replyStatus.textContent = 'Write a reply of no more than 2,000 characters.';
+        return;
+    }
+    if (!reviewContactsById.get(selectedReview.id)?.email) {
+        replyStatus.textContent = 'The reviewer’s email is unavailable, so the reply cannot be emailed.';
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Sending reply…';
+    try {
+        await updateDoc(doc(db, 'productReviews', selectedReview.id), { reply });
+        selectedReview.reply = reply;
+        await sendReviewReplyEmail({ reviewId: selectedReview.id, reply });
+        replyStatus.textContent = 'Your reply is public and an email notification has been sent to the reviewer.';
+    } catch (error) {
+        console.error('Could not save or email product review reply:', error);
+        replyStatus.textContent = error.code === 'functions/internal'
+            ? 'The reply was saved, but the email function could not be reached. Deploy sendReviewReplyEmail to avitech-ba800 in us-central1, then try sending again.'
+            : error.message || 'The reply could not be sent. Check the email setup and try again.';
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Send reply & notify reviewer';
+    }
+});
+
+function subscribeToAdminReviews() {
+    unsubscribeReviews?.();
+    unsubscribeReviewContacts?.();
+    hasLoadedReviewContacts = false;
+    latestReviews = [];
+    reviewContactsById = new Map();
+    const reviewsQuery = query(collection(db, 'productReviews'), orderBy('createdAt', 'desc'));
+    unsubscribeReviews = onSnapshot(reviewsQuery, snapshot => {
+        latestReviews = snapshot.docs.map(review => ({ id: review.id, ...review.data() }));
+        renderAdminReviews();
+    }, error => {
+        console.error('Could not load product reviews for administration:', error);
+        setStatus(error.message || 'Product reviews could not be loaded.', true);
+    });
+    unsubscribeReviewContacts = onSnapshot(collection(db, 'reviewContacts'), snapshot => {
+        reviewContactsById = new Map(snapshot.docs.map(contact => [contact.id, contact.data()]));
+        hasLoadedReviewContacts = true;
+        renderAdminReviews();
+    }, error => {
+        console.error('Could not load private reviewer contacts:', error);
+        setStatus(error.message || 'Reviewer contact details could not be loaded.', true);
+    });
+}
+
+function stopAdminSubscriptions() {
+    unsubscribeInquiries?.();
+    unsubscribeReviews?.();
+    unsubscribeReviewContacts?.();
+    unsubscribeInquiries = undefined;
+    unsubscribeReviews = undefined;
+    unsubscribeReviewContacts = undefined;
+}
+
 productForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = document.getElementById('saveProductButton');
@@ -680,14 +824,12 @@ async function activateDashboard(user) {
     renderContentEditor();
     await loadAdminProducts();
     subscribeToAdminInquiries();
+    subscribeToAdminReviews();
 }
 
 onAuthStateChanged(auth, async user => {
     if (!user) {
-        if (unsubscribeInquiries) {
-            unsubscribeInquiries();
-            unsubscribeInquiries = undefined;
-        }
+        stopAdminSubscriptions();
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = true;
@@ -712,10 +854,7 @@ onAuthStateChanged(auth, async user => {
     }
     const isSpecifiedEmail = user.email?.toLowerCase() === ADMIN_EMAIL;
     if (!isSpecifiedEmail) {
-        if (unsubscribeInquiries) {
-            unsubscribeInquiries();
-            unsubscribeInquiries = undefined;
-        }
+        stopAdminSubscriptions();
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = false;
@@ -727,10 +866,7 @@ onAuthStateChanged(auth, async user => {
         return;
     }
     if (!user.emailVerified) {
-        if (unsubscribeInquiries) {
-            unsubscribeInquiries();
-            unsubscribeInquiries = undefined;
-        }
+        stopAdminSubscriptions();
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = false;

@@ -32,6 +32,7 @@
                     <a href="#homepage" class="admin-nav-link" data-view="homepage"><span class="admin-nav-icon">▤</span>Homepage content</a>
                     <a href="#products" class="admin-nav-link" data-view="products"><span class="admin-nav-icon">◈</span>Live products<span class="nav-count" id="productCount">0</span></a>
                     <a href="#inquiries" class="admin-nav-link" data-view="inquiries"><span class="admin-nav-icon">✉</span>Enquiries<span class="nav-count" id="inquiryCount">0</span></a>
+                    <a href="#reviews" class="admin-nav-link" data-view="reviews"><span class="admin-nav-icon">★</span>Reviews<span class="nav-count" id="reviewCount">0</span></a>
                     <a href="#settings" class="admin-nav-link" data-view="settings"><span class="admin-nav-icon">⚙</span>Settings</a>
                 </nav>
                 <div class="sidebar-bottom">
@@ -95,7 +96,7 @@
                                     <div class="form-group"><label for="productIcon">Icon (emoji)</label><input id="productIcon" maxlength="8" value="🚀"></div>
                                     <div class="form-group editor-product-wide"><label for="productDescription">Description</label><textarea id="productDescription" maxlength="500"></textarea></div>
                                     <div class="form-group editor-product-wide"><label for="productTags">Tags (comma separated)</label><input id="productTags" placeholder="React, Node.js"></div>
-                                    <div class="form-group"><label for="productRating">Rating (0–5)</label><input id="productRating" type="number" min="0" max="5" step="1" value="0" required></div>
+                                    <input id="productRating" type="hidden" value="0">
                                 </div>
                                 <div class="admin-actions">
                                     <button class="portal-submit" id="saveProductButton" type="submit">Publish product</button>
@@ -131,6 +132,33 @@
                                 <button type="button" class="editor-remove" id="deleteInquiryButton">Delete enquiry</button>
                             </div>
                             <p class="inquiry-dialog-status" id="inquiryDialogStatus" role="status" aria-live="polite"></p>
+                        </dialog>
+                    </section>
+
+                    <section class="admin-view" id="view-reviews" data-view-panel="reviews" hidden>
+                        <div class="view-heading">
+                            <div><p class="eyebrow">PRODUCT FEEDBACK</p><h1>Reviews & ratings</h1><p class="panel-intro">Read client feedback and reply. Your response appears publicly and is emailed to the reviewer.</p></div>
+                        </div>
+                        <section class="admin-panel review-inbox-panel">
+                            <div class="panel-heading"><div><h2>Review inbox</h2><p class="panel-intro">Select a reviewer’s name to read their review and reply.</p></div><span class="panel-count" id="reviewListCount">0 reviews</span></div>
+                            <div id="reviewAdminList" class="inquiry-admin-list" aria-live="polite"></div>
+                        </section>
+                        <dialog class="inquiry-dialog review-admin-dialog" id="adminReviewDialog" aria-labelledby="adminReviewName">
+                            <div class="inquiry-dialog-header">
+                                <div><p class="eyebrow">PRODUCT REVIEW</p><h2 id="adminReviewName"></h2></div>
+                                <button type="button" class="inquiry-dialog-close" id="closeAdminReview" aria-label="Close review details">×</button>
+                            </div>
+                            <p class="inquiry-dialog-date" id="adminReviewDate"></p>
+                            <p class="admin-review-product" id="adminReviewProduct"></p>
+                            <p class="admin-review-stars" id="adminReviewStars" aria-label="Rating"></p>
+                            <p class="inquiry-dialog-message" id="adminReviewComment"></p>
+                            <div class="inquiry-dialog-contacts" id="adminReviewContacts"></div>
+                            <form id="adminReviewReplyForm" class="admin-review-reply-form">
+                                <label for="adminReviewReply">Your reply</label>
+                                <textarea id="adminReviewReply" rows="4" maxlength="2000" required></textarea>
+                                <button type="submit" class="portal-submit" id="sendReviewReplyButton">Send reply & notify reviewer</button>
+                                <p id="adminReviewReplyStatus" class="inquiry-dialog-status" role="status" aria-live="polite"></p>
+                            </form>
                         </dialog>
                     </section>
 

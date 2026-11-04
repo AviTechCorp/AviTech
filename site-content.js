@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { ADMIN_EMAIL, auth, db } from './firebase-config.js';
 
@@ -288,7 +288,7 @@ const productTypeLabels = {
     other: ['⚡', 'Other']
 };
 
-function renderProduct(product, id) {
+function renderProduct(product, id, reviews) {
     const card = makeElement('article', 'product-card fade-in visible');
     card.dataset.productId = id;
     card.dataset.rating = product.rating || 0;
@@ -309,7 +309,15 @@ function renderProduct(product, id) {
     card.append(meta);
 
     const rating = makeElement('div', 'product-rating');
-    rating.append(makeElement('span', '', '★'.repeat(product.rating || 0) + '☆'.repeat(5 - (product.rating || 0))), makeElement('span', 'rating-count', ''));
+    const average = reviews.length
+        ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
+        : 0;
+    const stars = makeElement('span', 'review-summary-stars', reviews.length ? '★'.repeat(Math.round(average)).padEnd(5, '☆') : '☆☆☆☆☆');
+    const ratingText = makeElement('span', 'rating-count', reviews.length ? `${average.toFixed(1)} / 5 · ${reviews.length} ${reviews.length === 1 ? 'review' : 'reviews'}` : 'No reviews yet');
+    const reviewButton = makeElement('button', 'product-review-button', reviews.length ? 'Read reviews & rate' : 'Be the first to review');
+    reviewButton.type = 'button';
+    reviewButton.addEventListener('click', () => openProductReviews(id, product.name, reviews));
+    rating.append(stars, ratingText, reviewButton);
     card.append(rating);
 
     const link = makeElement('a', 'product-link', 'Visit Live Site →');
@@ -320,18 +328,70 @@ function renderProduct(product, id) {
     return card;
 }
 
-function subscribeToProducts() {
+let productsForDisplay = [];
+let reviewsForDisplay = [];
+
+function renderProductGrid() {
     const grid = document.getElementById('productsGrid');
     const emptyMessage = document.getElementById('noProductsMessage');
+    grid.querySelectorAll('.product-card').forEach(card => card.remove());
+    productsForDisplay.forEach(product => {
+        const reviews = reviewsForDisplay.filter(review => review.productId === product.id);
+        grid.insertBefore(renderProduct(product.data, product.id, reviews), emptyMessage);
+    });
+    emptyMessage.hidden = productsForDisplay.length > 0;
+    window.dispatchEvent(new CustomEvent('avitech-content-ready'));
+}
+
+function subscribeToProducts() {
     onSnapshot(collection(db, 'products'), products => {
-        grid.querySelectorAll('.product-card').forEach(card => card.remove());
-        products.forEach(product => grid.insertBefore(renderProduct(product.data(), product.id), emptyMessage));
-        emptyMessage.hidden = products.size > 0;
-        window.dispatchEvent(new CustomEvent('avitech-content-ready'));
+        productsForDisplay = products.docs.map(product => ({ id: product.id, data: product.data() }));
+        renderProductGrid();
     }, error => {
         console.error('Could not load published products from Firebase:', error);
         showSiteError('Live products could not be loaded. Please try again later.');
     });
+    onSnapshot(collection(db, 'productReviews'), reviews => {
+        reviewsForDisplay = reviews.docs.map(review => ({ id: review.id, ...review.data() }));
+        renderProductGrid();
+    }, error => {
+        console.error('Could not load product reviews from Firebase:', error);
+        showSiteError('Product ratings and reviews could not be loaded. Please try again later.');
+    });
+}
+
+let activeReviewProduct;
+
+function openProductReviews(productId, productName, reviews) {
+    activeReviewProduct = { id: productId, name: productName };
+    document.getElementById('productReviewsTitle').textContent = `Reviews for ${productName}`;
+    const reviewList = document.getElementById('publicReviewList');
+    reviewList.replaceChildren();
+    const reviewCount = reviews.length;
+    const average = reviewCount ? reviews.reduce((total, review) => total + review.rating, 0) / reviewCount : 0;
+    document.getElementById('productReviewsSummary').textContent = reviewCount
+        ? `${average.toFixed(1)} out of 5 from ${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}`
+        : 'No reviews yet. Be the first to share your experience.';
+    reviews.slice().sort((first, second) => (second.createdAt?.toMillis?.() || 0) - (first.createdAt?.toMillis?.() || 0)).forEach(review => {
+        const article = makeElement('article', 'public-review');
+        const header = makeElement('div', 'public-review-header');
+        const author = makeElement('strong', '', review.name);
+        const stars = makeElement('span', 'public-review-stars', `${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}`);
+        stars.setAttribute('aria-label', `${review.rating} out of 5 stars`);
+        header.append(author, stars);
+        const comment = makeElement('p', 'public-review-comment', review.comment);
+        article.append(header, comment);
+        if (review.reply) {
+            const response = makeElement('div', 'public-review-reply');
+            response.append(makeElement('strong', '', 'AviTech replied'), makeElement('p', '', review.reply));
+            article.append(response);
+        }
+        reviewList.append(article);
+    });
+    document.getElementById('reviewFormStatus').textContent = '';
+    document.getElementById('reviewFormStatus').classList.remove('error');
+    document.getElementById('productReviewForm').reset();
+    document.getElementById('productReviewsDialog').showModal();
 }
 
 function showSiteError(message) {
@@ -371,6 +431,69 @@ function startTypingEffect() {
 if (document.getElementById('navLinks')) {
     renderContent(DEFAULT_SITE_CONTENT);
     subscribeToProducts();
+
+    const productReviewForm = document.getElementById('productReviewForm');
+    const reviewFormStatus = document.getElementById('reviewFormStatus');
+    const submitReviewButton = document.getElementById('submitReviewButton');
+    productReviewForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        reviewFormStatus.textContent = '';
+        reviewFormStatus.classList.remove('error');
+        const formData = new FormData(productReviewForm);
+        if (String(formData.get('website') || '').trim()) {
+            productReviewForm.reset();
+            reviewFormStatus.textContent = 'Thanks for sharing your review.';
+            return;
+        }
+        const review = {
+            productId: activeReviewProduct?.id || '',
+            productName: activeReviewProduct?.name || '',
+            name: String(formData.get('name') || '').trim(),
+            rating: Number(formData.get('reviewRating')),
+            comment: String(formData.get('comment') || '').trim(),
+            reply: '',
+            createdAt: serverTimestamp()
+        };
+        const email = String(formData.get('email') || '').trim();
+        if (!activeReviewProduct || review.name.length < 2 || review.name.length > 80
+            || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254
+            || !Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5
+            || review.comment.length < 10 || review.comment.length > 2000) {
+            reviewFormStatus.textContent = 'Please provide your name, a valid email, a rating, and a review of at least 10 characters.';
+            reviewFormStatus.classList.add('error');
+            return;
+        }
+
+        submitReviewButton.disabled = true;
+        submitReviewButton.textContent = 'Posting…';
+        try {
+            const reviewRef = doc(collection(db, 'productReviews'));
+            const contactRef = doc(db, 'reviewContacts', reviewRef.id);
+            const batch = writeBatch(db);
+            batch.set(reviewRef, review);
+            batch.set(contactRef, {
+                productId: review.productId,
+                email,
+                createdAt: review.createdAt
+            });
+            await batch.commit();
+            productReviewForm.reset();
+            reviewFormStatus.textContent = 'Thanks for your review. Your rating and comment are now visible.';
+        } catch (error) {
+            console.error('Could not post product review:', error);
+            reviewFormStatus.textContent = 'Your review could not be posted right now. Please try again later.';
+            reviewFormStatus.classList.add('error');
+        } finally {
+            submitReviewButton.disabled = false;
+            submitReviewButton.textContent = 'Post review';
+        }
+    });
+    document.getElementById('closeProductReviews').addEventListener('click', () => {
+        document.getElementById('productReviewsDialog').close();
+    });
+    document.getElementById('productReviewsDialog').addEventListener('click', event => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+    });
 
     const contactForm = document.getElementById('contactForm');
     const contactFormStatus = document.getElementById('contactFormStatus');

@@ -386,17 +386,57 @@ body {
 .product-rating {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: auto;
     padding-top: 1rem;
     color: var(--warning);
     font-size: 1rem;
 }
+.review-summary-stars { letter-spacing: 0.04em; }
 .rating-count {
     font-size: 0.8rem;
     color: var(--text-muted);
     font-family: 'JetBrains Mono', monospace;
 }
+.product-review-button { flex: 1 0 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 9px; color: var(--primary-light); background: rgba(99, 102, 241, 0.07); font: 600 0.78rem 'Inter', sans-serif; text-align: center; cursor: pointer; transition: background 0.18s, border-color 0.18s; }
+.product-review-button:hover { border-color: var(--primary-light); background: rgba(99, 102, 241, 0.14); }
+.product-review-button:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 3px; }
+.product-reviews-dialog { width: min(680px, calc(100% - 2rem)); max-height: min(88vh, 850px); overflow-y: auto; margin: auto; padding: clamp(1.2rem, 4vw, 2rem); border: 1px solid var(--border); border-radius: 20px; color: var(--text-primary); background: var(--bg-card); box-shadow: var(--shadow-card); }
+.product-reviews-dialog::backdrop { background: rgba(5, 7, 14, 0.72); backdrop-filter: blur(4px); }
+.product-reviews-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.product-reviews-header h2 { overflow-wrap: anywhere; font-size: clamp(1.2rem, 4vw, 1.65rem); }
+.product-reviews-summary { margin-top: 0.45rem; color: var(--text-muted); font-size: 0.82rem; }
+.public-review-list { display: grid; max-height: 270px; gap: 0.65rem; overflow-y: auto; margin-top: 1rem; }
+.public-review { padding: 0.9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-dark); }
+.public-review-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.public-review-header strong { overflow-wrap: anywhere; font-size: 0.82rem; }
+.public-review-stars, .admin-review-stars { color: #f59e0b; letter-spacing: 0.08em; }
+.public-review-comment { margin-top: 0.55rem; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.public-review-reply { margin-top: 0.8rem; padding: 0.7rem 0.8rem; border-left: 2px solid var(--primary-light); background: rgba(99, 102, 241, 0.07); }
+.public-review-reply strong { font-size: 0.76rem; }
+.public-review-reply p { margin-top: 0.25rem; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-form-section { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+.review-form-section h3 { font-size: 1rem; }
+.review-form-section > p { margin-top: 0.3rem; color: var(--text-muted); font-size: 0.75rem; line-height: 1.5; }
+.review-rating-field { margin: 1rem 0; padding: 0; border: 0; }
+.review-rating-field legend, .admin-review-reply-form > label { margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; }
+.review-rating-options { display: flex; gap: 0.3rem; }
+.review-rating-options label { position: relative; display: grid; min-width: 38px; min-height: 38px; place-items: center; border: 1px solid var(--border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.review-rating-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.review-rating-options label:has(input:checked) { border-color: #f59e0b; color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+.review-rating-options label:focus-within { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+.review-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.9rem; }
+.review-comment-field { grid-column: 1 / -1; }
+.review-form-fields .form-group { margin-bottom: 0.8rem; }
+.review-form-fields .form-group label span { color: var(--text-muted); font-weight: 400; }
+.review-form-fields .form-group input, .review-form-fields .form-group textarea { background: var(--bg-dark); }
+.review-form-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.review-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.7rem; }
+.review-form-status { min-height: 1.2rem; color: var(--success); font-size: 0.78rem; }
+.review-form-status.error { color: #fb7185; }
+.review-form-actions button:disabled { opacity: 0.65; cursor: wait; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .no-results-message {
     grid-column: 1 / -1;
@@ -469,11 +509,11 @@ body {
 .contact-channel-whatsapp:hover { border-color: #22c55e; }
 .contact-channel-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px; background: rgba(99, 102, 241, 0.12); color: var(--primary-light); font-size: 1.2rem; font-weight: 800; }
 .contact-channel-whatsapp .contact-channel-icon { background: #25d366; color: #fff; font-size: 0.9rem; }
-.contact-channel:nth-child(3) .contact-channel-icon { color: #1877f2; background: rgba(24, 119, 242, 0.12); font-family: Arial, sans-serif; font-size: 1.7rem; }
-.contact-channel:nth-child(4) .contact-channel-icon { color: var(--text-primary); background: rgba(255, 255, 255, 0.08); font-size: 1.55rem; }
-.contact-channel:nth-child(5) .contact-channel-icon { color: #f5d800; background: rgba(245, 216, 0, 0.12); font-size: 1.5rem; }
-.contact-channel:nth-child(6) .contact-channel-icon { color: var(--text-primary); background: rgba(255, 255, 255, 0.08); }
-.contact-channel:nth-child(7) .contact-channel-icon { color: #fff; background: #229ed9; }
+.contact-channel-email .contact-channel-icon { color: #64748b; background: rgba(100, 116, 139, 0.13); }
+.contact-channel-facebook .contact-channel-icon { color: #1877f2; background: rgba(24, 119, 242, 0.12); font-family: Arial, sans-serif; font-size: 1.7rem; }
+.contact-channel-tiktok .contact-channel-icon, .contact-channel-x .contact-channel-icon { color: var(--text-primary); background: rgba(255, 255, 255, 0.08); font-size: 1.55rem; }
+.contact-channel-snapchat .contact-channel-icon { color: #f5d800; background: rgba(245, 216, 0, 0.12); font-size: 1.5rem; }
+.contact-channel-telegram .contact-channel-icon { color: #fff; background: #229ed9; }
 .contact-channel-copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 0.15rem; }
 .contact-channel-copy strong { font-size: 0.88rem; font-weight: 700; }
 .contact-channel-copy small { overflow: hidden; color: var(--text-muted); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -555,6 +595,8 @@ body {
 
 @media (max-width: 420px) {
     .contact-channel-grid { grid-template-columns: 1fr; }
+    .review-form-fields { grid-template-columns: 1fr; }
+    .review-comment-field { grid-column: auto; }
     .contact-channel-whatsapp { grid-column: auto; }
     .whatsapp-float span { display: none; }
     .whatsapp-float { width: 48px; height: 48px; justify-content: center; }
@@ -754,6 +796,8 @@ body {
 .inquiry-name { width: 100%; padding: 0.85rem 1rem; border: 1px solid rgba(148, 163, 184, 0.12); border-radius: 10px; color: #c8cddd; background: #0e101a; font: 500 0.85rem 'Inter', sans-serif; text-align: left; cursor: pointer; transition: background 0.18s, border-color 0.18s, color 0.18s; }
 .inquiry-name:hover, .inquiry-name:focus-visible { border-color: rgba(129, 140, 248, 0.38); color: #fff; background: rgba(99, 102, 241, 0.08); outline: none; }
 .inquiry-name.is-unread { border-left: 3px solid #818cf8; color: #f1f2f8; font-weight: 700; }
+.review-name { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.review-name-stars { color: #f59e0b; font-size: 0.8rem; letter-spacing: 0.05em; }
 .inquiry-dialog { width: min(560px, calc(100% - 2rem)); max-height: min(80vh, 760px); overflow-y: auto; margin: auto; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 18px; color: #e5e7f2; background: #121521; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45); }
 .inquiry-dialog::backdrop { background: rgba(5, 7, 14, 0.72); backdrop-filter: blur(4px); }
 .inquiry-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
@@ -767,6 +811,15 @@ body {
 .inquiry-dialog-contacts a { color: #a5a9ff; font-size: 0.8rem; overflow-wrap: anywhere; }
 .inquiry-dialog-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid rgba(148, 163, 184, 0.12); }
 .inquiry-dialog-status { min-height: 1.2rem; margin-top: 0.75rem; color: #fb7185; font-size: 0.75rem; overflow-wrap: anywhere; }
+.admin-review-product { margin-top: 0.8rem; color: #a5a9ff; font-size: 0.78rem; }
+.admin-review-stars { margin-top: 0.5rem; font-size: 1rem; }
+.admin-review-reply-form { display: grid; gap: 0.65rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(148, 163, 184, 0.12); }
+.admin-review-reply-form > label { margin: 0; }
+.admin-review-reply-form textarea { width: 100%; min-height: 100px; padding: 0.8rem; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 9px; color: #e5e7f2; background: #0c0e18; font: 400 0.85rem/1.6 'Inter', sans-serif; resize: vertical; }
+.admin-review-reply-form textarea:focus { border-color: #777bf4; outline: 2px solid rgba(119, 123, 244, 0.2); }
+.admin-review-reply-form .portal-submit { justify-self: start; }
+.admin-review-reply-form .inquiry-dialog-status { margin-top: 0; }
+[data-theme="light"] .admin-review-reply-form textarea { border-color: #e4e7ef; color: #263047; background: #f8fafc; }
 .settings-panel { max-width: 900px; }
 .settings-section-heading { display: flex; align-items: flex-start; gap: 0.85rem; margin-bottom: 1.4rem; }
 .settings-section-heading h2 { margin: 0; }

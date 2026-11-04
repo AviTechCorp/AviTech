@@ -31,7 +31,10 @@ The included `.firebaserc` targets `avitech-ba800`; review it before deploying i
 
 - `site/home` is publicly readable and writable only by the verified admin email.
 - `products` is publicly readable; only the verified admin may create, update, or delete products.
+- `inquiries` accepts new, size- and format-validated contact form submissions; only the verified admin may read, mark read/unread, or delete them. The inbox streams new messages while the admin dashboard is open.
 - All other Firestore documents are denied by the rules.
 - Homepage and product changes stream to visitors who already have the page open, as well as appearing on later visits.
+
+The contact form delivers messages to the Firestore inbox in the admin dashboard; it does not send an email notification. Public submissions are limited by Firestore Rules, but this static-site setup does not provide server-side rate limiting. If the form receives spam, add Firebase App Check or move submissions behind a rate-limited trusted backend.
 
 If you change the administrator email later, update it in both `firebase-config.js` and `firestore.rules` before deploying the rules.

@@ -31,6 +31,7 @@
                     <a href="#overview" class="admin-nav-link" data-view="overview"><span class="admin-nav-icon">⌂</span>Overview</a>
                     <a href="#homepage" class="admin-nav-link" data-view="homepage"><span class="admin-nav-icon">▤</span>Homepage content</a>
                     <a href="#products" class="admin-nav-link" data-view="products"><span class="admin-nav-icon">◈</span>Live products<span class="nav-count" id="productCount">0</span></a>
+                    <a href="#inquiries" class="admin-nav-link" data-view="inquiries"><span class="admin-nav-icon">✉</span>Enquiries<span class="nav-count" id="inquiryCount">0</span></a>
                     <a href="#settings" class="admin-nav-link" data-view="settings"><span class="admin-nav-icon">⚙</span>Settings</a>
                 </nav>
                 <div class="sidebar-bottom">
@@ -106,6 +107,31 @@
                             <div class="panel-heading"><div><h2>Published products</h2><p class="panel-intro">These products are visible in the live products section on your website.</p></div><span class="panel-count" id="productListCount">0 products</span></div>
                             <div id="productAdminList" class="product-admin-list"></div>
                         </section>
+                    </section>
+
+                    <section class="admin-view" id="view-inquiries" data-view-panel="inquiries" hidden>
+                        <div class="view-heading">
+                            <div><p class="eyebrow">CLIENT MESSAGES</p><h1>Enquiries</h1><p class="panel-intro">Messages sent through the public website contact form. New messages appear here in real time.</p></div>
+                        </div>
+                        <section class="admin-panel inquiry-list-panel">
+                            <div class="panel-heading"><div><h2>Contact inbox</h2><p class="panel-intro">Select a client’s name to view their message and contact details.</p></div><span class="panel-count" id="inquiryListCount">0 enquiries</span></div>
+                            <div id="inquiryAdminList" class="inquiry-admin-list" aria-live="polite"></div>
+                        </section>
+                        <dialog class="inquiry-dialog" id="inquiryDialog" aria-labelledby="inquiryDialogName">
+                            <div class="inquiry-dialog-header">
+                                <div><p class="eyebrow">CLIENT ENQUIRY</p><h2 id="inquiryDialogName"></h2></div>
+                                <button type="button" class="inquiry-dialog-close" id="closeInquiryDialog" aria-label="Close enquiry details">×</button>
+                            </div>
+                            <p class="inquiry-dialog-date" id="inquiryDialogDate"></p>
+                            <h3 class="inquiry-dialog-subject" id="inquiryDialogSubject"></h3>
+                            <p class="inquiry-dialog-message" id="inquiryDialogMessage"></p>
+                            <div class="inquiry-dialog-contacts" id="inquiryDialogContacts"></div>
+                            <div class="inquiry-dialog-actions">
+                                <button type="button" class="portal-secondary" id="toggleInquiryStatusButton"></button>
+                                <button type="button" class="editor-remove" id="deleteInquiryButton">Delete enquiry</button>
+                            </div>
+                            <p class="inquiry-dialog-status" id="inquiryDialogStatus" role="status" aria-live="polite"></p>
+                        </dialog>
                     </section>
 
                     <section class="admin-view" id="view-settings" data-view-panel="settings" hidden>

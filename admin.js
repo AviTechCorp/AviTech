@@ -14,6 +14,9 @@ import {
     doc,
     getDoc,
     getDocs,
+    onSnapshot,
+    orderBy,
+    query,
     serverTimestamp,
     setDoc,
     updateDoc
@@ -41,6 +44,8 @@ const themeButtons = [
 let content = structuredClone(DEFAULT_SITE_CONTENT);
 let contentDirty = false;
 let currentTheme = localStorage.getItem('avitech-theme') || 'dark';
+let unsubscribeInquiries;
+let selectedInquiry;
 
 function applyTheme(theme) {
     currentTheme = theme === 'light' ? 'light' : 'dark';
@@ -116,7 +121,7 @@ function navigateToView() {
     const rawHash = window.location.hash.slice(1);
     const homepageSection = rawHash.startsWith('homepage-') ? rawHash.slice('homepage-'.length) : null;
     const requestedView = homepageSection ? 'homepage' : rawHash;
-    const validViews = ['overview', 'homepage', 'products', 'settings'];
+    const validViews = ['overview', 'homepage', 'products', 'inquiries', 'settings'];
     const view = validViews.includes(requestedView) ? requestedView : 'overview';
     document.querySelectorAll('[data-view-panel]').forEach(panel => {
         panel.hidden = panel.dataset.viewPanel !== view;
@@ -131,6 +136,7 @@ function navigateToView() {
         overview: 'Overview',
         homepage: homepageSection ? sectionLabels[homepageSection] || 'Homepage content' : 'Homepage content',
         products: 'Live products',
+        inquiries: 'Enquiries',
         settings: 'Settings'
     }[view];
     saveContentButton.hidden = view !== 'homepage';
@@ -430,6 +436,108 @@ async function loadAdminProducts() {
     }
 }
 
+function subscribeToAdminInquiries() {
+    if (unsubscribeInquiries) unsubscribeInquiries();
+    const list = document.getElementById('inquiryAdminList');
+    const inquiryQuery = query(collection(db, 'inquiries'), orderBy('createdAt', 'desc'));
+    unsubscribeInquiries = onSnapshot(inquiryQuery, snapshot => {
+        list.replaceChildren();
+        const unreadCount = snapshot.docs.filter(inquiry => inquiry.data().status === 'new').length;
+        document.getElementById('inquiryCount').textContent = String(unreadCount);
+        document.getElementById('inquiryListCount').textContent = `${snapshot.size} ${snapshot.size === 1 ? 'enquiry' : 'enquiries'}`;
+        if (snapshot.empty) {
+            const empty = document.createElement('p');
+            empty.className = 'panel-intro inquiry-empty';
+            empty.textContent = 'No enquiries yet. Messages submitted through the website will appear here.';
+            list.append(empty);
+            return;
+        }
+
+        snapshot.forEach(inquirySnapshot => {
+            const inquiry = inquirySnapshot.data();
+            const nameButton = document.createElement('button');
+            nameButton.type = 'button';
+            nameButton.className = `inquiry-name${inquiry.status === 'new' ? ' is-unread' : ''}`;
+            nameButton.textContent = inquiry.name;
+            nameButton.setAttribute('aria-label', `${inquiry.status === 'new' ? 'New enquiry' : 'Read enquiry'} from ${inquiry.name}. Open message details.`);
+            nameButton.addEventListener('click', () => openInquiryDetails(inquirySnapshot.id, inquiry));
+            list.append(nameButton);
+        });
+    }, error => {
+        console.error('Could not load client enquiries:', error);
+        setStatus(error.message || 'Enquiries could not be loaded.', true);
+    });
+}
+
+function openInquiryDetails(inquiryId, inquiry) {
+    selectedInquiry = { id: inquiryId, ...inquiry };
+    const date = selectedInquiry.createdAt?.toDate?.();
+    document.getElementById('inquiryDialogName').textContent = selectedInquiry.name;
+    document.getElementById('inquiryDialogDate').textContent = date
+        ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+        : 'Just received';
+    document.getElementById('inquiryDialogSubject').textContent = selectedInquiry.subject;
+    document.getElementById('inquiryDialogMessage').textContent = selectedInquiry.message;
+    document.getElementById('inquiryDialogStatus').textContent = '';
+    document.getElementById('toggleInquiryStatusButton').textContent = selectedInquiry.status === 'new' ? 'Mark as read' : 'Mark as new';
+
+    const contacts = document.getElementById('inquiryDialogContacts');
+    contacts.replaceChildren();
+    const email = document.createElement('a');
+    email.href = `mailto:${selectedInquiry.email}`;
+    email.textContent = selectedInquiry.email;
+    email.setAttribute('aria-label', `Reply to ${selectedInquiry.name} by email`);
+    contacts.append(email);
+    if (selectedInquiry.phone) {
+        const phone = document.createElement('a');
+        phone.href = `tel:${selectedInquiry.phone.replace(/[^\d+]/g, '')}`;
+        phone.textContent = selectedInquiry.phone;
+        phone.setAttribute('aria-label', `Call ${selectedInquiry.name}`);
+        contacts.append(phone);
+    }
+
+    const dialog = document.getElementById('inquiryDialog');
+    if (!dialog.open) dialog.showModal();
+}
+
+document.getElementById('closeInquiryDialog').addEventListener('click', () => {
+    document.getElementById('inquiryDialog').close();
+});
+document.getElementById('inquiryDialog').addEventListener('click', event => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+});
+document.getElementById('toggleInquiryStatusButton').addEventListener('click', async event => {
+    if (!selectedInquiry) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        const status = selectedInquiry.status === 'new' ? 'read' : 'new';
+        await updateDoc(doc(db, 'inquiries', selectedInquiry.id), { status });
+        selectedInquiry.status = status;
+        button.textContent = status === 'new' ? 'Mark as read' : 'Mark as new';
+    } catch (error) {
+        console.error('Could not update enquiry status:', error);
+        document.getElementById('inquiryDialogStatus').textContent = error.message || 'Enquiry status could not be updated.';
+    } finally {
+        button.disabled = false;
+    }
+});
+document.getElementById('deleteInquiryButton').addEventListener('click', async event => {
+    if (!selectedInquiry || !window.confirm(`Delete the enquiry from ${selectedInquiry.name}? This cannot be undone.`)) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        await deleteDoc(doc(db, 'inquiries', selectedInquiry.id));
+        document.getElementById('inquiryDialog').close();
+        setStatus('Enquiry deleted.');
+    } catch (error) {
+        console.error('Could not delete enquiry:', error);
+        document.getElementById('inquiryDialogStatus').textContent = error.message || 'Enquiry could not be deleted.';
+    } finally {
+        button.disabled = false;
+    }
+});
+
 productForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = document.getElementById('saveProductButton');
@@ -571,10 +679,15 @@ async function activateDashboard(user) {
     }
     renderContentEditor();
     await loadAdminProducts();
+    subscribeToAdminInquiries();
 }
 
 onAuthStateChanged(auth, async user => {
     if (!user) {
+        if (unsubscribeInquiries) {
+            unsubscribeInquiries();
+            unsubscribeInquiries = undefined;
+        }
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = true;
@@ -599,6 +712,10 @@ onAuthStateChanged(auth, async user => {
     }
     const isSpecifiedEmail = user.email?.toLowerCase() === ADMIN_EMAIL;
     if (!isSpecifiedEmail) {
+        if (unsubscribeInquiries) {
+            unsubscribeInquiries();
+            unsubscribeInquiries = undefined;
+        }
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = false;
@@ -610,6 +727,10 @@ onAuthStateChanged(auth, async user => {
         return;
     }
     if (!user.emailVerified) {
+        if (unsubscribeInquiries) {
+            unsubscribeInquiries();
+            unsubscribeInquiries = undefined;
+        }
         gate.hidden = false;
         dashboard.hidden = true;
         signOutButton.hidden = false;

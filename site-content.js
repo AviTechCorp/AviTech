@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { addDoc, collection, doc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { ADMIN_EMAIL, auth, db } from './firebase-config.js';
 
@@ -89,22 +89,26 @@ export const DEFAULT_SITE_CONTENT = {
         titleLead: 'Ready to ',
         titleAccent: 'Bend Tech',
         titleEnd: '?',
-        description: "Let's discuss your next project and turn your vision into reality.",
-        buttonLabel: 'Get In Touch →',
-        buttonHref: 'mailto:hello@avitech.dev'
+        description: "Tell us about your idea. Choose the channel that works best for you and let's turn it into reality.",
+        buttonLabel: 'Message on WhatsApp →',
+        buttonHref: 'https://wa.me/27796355902'
     },
     footer: {
         description: 'Bending technology to create exceptional digital experiences. We build software that matters.',
         socials: [
-            { label: 'GitHub', icon: '🐙', href: 'https://github.com' },
-            { label: 'LinkedIn', icon: '💼', href: 'https://linkedin.com' },
-            { label: 'Twitter', icon: '🐦', href: 'https://twitter.com' },
-            { label: 'Email', icon: '✉️', href: 'mailto:hello@avitech.dev' }
+            { label: 'WhatsApp', icon: 'WA', href: 'https://wa.me/27796355902' },
+            { label: 'Email', icon: '✉', href: 'mailto:avitechcorp6355@gmail.com' },
+            { label: 'Instagram', icon: '◎', href: 'https://www.instagram.com/jamesonseale?psln=eWtrdHFqeTF2dWQ0' },
+            { label: 'Facebook', icon: 'f', href: 'https://www.facebook.com/share/19HbU8bq7Y/' },
+            { label: 'TikTok', icon: '♪', href: 'https://www.tiktok.com/@jrsmotives?_r=1&_t=ZS-9B8Am45XqpF' },
+            { label: 'Snapchat', icon: '👻', href: 'https://www.snapchat.com/add/jamesonseale?share_id=gBWGUftdIYY&locale=en-ZA' },
+            { label: 'X', icon: '𝕏', href: 'https://x.com/AviTech6355' },
+            { label: 'Telegram', icon: '➤', href: 'https://t.me/avitechcorp' }
         ],
         linkGroups: [
             { title: 'Services', links: [{ label: 'Web Apps', href: '#services' }, { label: 'Mobile Apps', href: '#services' }, { label: 'Custom Software', href: '#services' }, { label: 'Cloud Solutions', href: '#services' }] },
             { title: 'Company', links: [{ label: 'About', href: '#home' }, { label: 'Process', href: '#process' }, { label: 'Careers', href: '#' }, { label: 'Blog', href: '#' }] },
-            { title: 'Contact', links: [{ label: 'hello@avitech.dev', href: 'mailto:hello@avitech.dev' }, { label: 'Schedule a Call', href: '#contact' }, { label: 'Support', href: 'mailto:support@avitech.dev' }] }
+            { title: 'Contact', links: [{ label: 'Email AviTech', href: 'mailto:avitechcorp6355@gmail.com' }, { label: 'WhatsApp: 079 635 5902', href: 'https://wa.me/27796355902' }, { label: 'Instagram', href: 'https://www.instagram.com/jamesonseale?psln=eWtrdHFqeTF2dWQ0' }, { label: 'Telegram', href: 'https://t.me/avitechcorp' }] }
         ],
         copyright: '© 2026 AviTech. All rights reserved. Tech Bender.'
     }
@@ -151,6 +155,14 @@ function renderLinks(container, links, itemClass) {
 
 function renderContent(content) {
     const data = content || DEFAULT_SITE_CONTENT;
+    const legacySocialHrefs = new Set(['https://github.com', 'https://linkedin.com', 'https://twitter.com', 'mailto:hello@avitech.dev']);
+    const savedSocials = Array.isArray(data.footer.socials) ? data.footer.socials : [];
+    const hasLegacySocials = savedSocials.length === legacySocialHrefs.size
+        && savedSocials.every(social => legacySocialHrefs.has(social.href));
+    const linkGroups = Array.isArray(data.footer.linkGroups) ? data.footer.linkGroups : [];
+    const hasLegacyContactLinks = linkGroups.some(group => group.title === 'Contact'
+        && Array.isArray(group.links)
+        && group.links.some(link => ['mailto:hello@avitech.dev', 'mailto:support@avitech.dev'].includes(link.href)));
     const applySectionHeader = (prefix, section) => {
         setText(`${prefix}TitleLead`, section.titleLead);
         setText(`${prefix}TitleAccent`, section.titleAccent);
@@ -225,14 +237,15 @@ function renderContent(content) {
     setText('contactTitleAccent', data.contact.titleAccent);
     setText('contactTitleEnd', data.contact.titleEnd);
     setText('contactDescription', data.contact.description);
-    setText('contactButtonLabel', data.contact.buttonLabel);
-    document.getElementById('contactButton').href = safeHref(data.contact.buttonHref);
+    const hasLegacyContactButton = data.contact.buttonHref === 'mailto:hello@avitech.dev';
+    setText('contactButtonLabel', hasLegacyContactButton ? DEFAULT_SITE_CONTENT.contact.buttonLabel : data.contact.buttonLabel);
+    document.getElementById('contactButton').href = safeHref(hasLegacyContactButton ? DEFAULT_SITE_CONTENT.contact.buttonHref : data.contact.buttonHref);
     setText('footerDescription', data.footer.description);
     setText('footerCopyright', data.footer.copyright);
 
     const socials = document.getElementById('footerSocials');
     socials.replaceChildren();
-    data.footer.socials.forEach(social => {
+    (hasLegacySocials ? DEFAULT_SITE_CONTENT.footer.socials : savedSocials).forEach(social => {
         const link = makeElement('a');
         link.append(makeElement('span', '', social.icon));
         link.href = safeHref(social.href);
@@ -247,11 +260,14 @@ function renderContent(content) {
 
     const footerGroups = document.getElementById('footerLinkGroups');
     footerGroups.replaceChildren();
-    data.footer.linkGroups.forEach(group => {
+    linkGroups.forEach(group => {
         const section = makeElement('div', 'footer-links');
         section.append(makeElement('h4', '', group.title));
         const list = makeElement('ul');
-        renderLinks(list, group.links, '');
+        const links = hasLegacyContactLinks && group.title === 'Contact'
+            ? DEFAULT_SITE_CONTENT.footer.linkGroups.find(defaultGroup => defaultGroup.title === 'Contact').links
+            : group.links;
+        renderLinks(list, links, '');
         section.append(list);
         footerGroups.append(section);
     });
@@ -355,6 +371,55 @@ function startTypingEffect() {
 if (document.getElementById('navLinks')) {
     renderContent(DEFAULT_SITE_CONTENT);
     subscribeToProducts();
+
+    const contactForm = document.getElementById('contactForm');
+    const contactFormStatus = document.getElementById('contactFormStatus');
+    const contactSubmitButton = document.getElementById('contactSubmitButton');
+    contactForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        contactFormStatus.textContent = '';
+        contactFormStatus.classList.remove('error');
+        const formData = new FormData(contactForm);
+        if (String(formData.get('companyWebsite') || '').trim()) {
+            contactForm.reset();
+            contactFormStatus.textContent = 'Thanks for your message. We’ll be in touch soon.';
+            return;
+        }
+
+        const inquiry = {
+            name: String(formData.get('name') || '').trim(),
+            email: String(formData.get('email') || '').trim(),
+            phone: String(formData.get('phone') || '').trim(),
+            subject: String(formData.get('subject') || '').trim(),
+            message: String(formData.get('message') || '').trim(),
+            companyWebsite: '',
+            status: 'new',
+            createdAt: serverTimestamp()
+        };
+        if (inquiry.name.length < 2 || inquiry.name.length > 100
+            || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inquiry.email) || inquiry.email.length > 254
+            || inquiry.phone.length > 30 || inquiry.subject.length < 3 || inquiry.subject.length > 120
+            || inquiry.message.length < 10 || inquiry.message.length > 5000) {
+            contactFormStatus.textContent = 'Please check the form. Include your name, a valid email, a subject, and a message of at least 10 characters.';
+            contactFormStatus.classList.add('error');
+            return;
+        }
+
+        contactSubmitButton.disabled = true;
+        contactSubmitButton.textContent = 'Sending…';
+        try {
+            await addDoc(collection(db, 'inquiries'), inquiry);
+            contactForm.reset();
+            contactFormStatus.textContent = 'Thanks for reaching out. Your enquiry has been sent to AviTech.';
+        } catch (error) {
+            console.error('Could not send contact enquiry:', error);
+            contactFormStatus.textContent = 'Your message could not be sent right now. Please try WhatsApp or email instead.';
+            contactFormStatus.classList.add('error');
+        } finally {
+            contactSubmitButton.disabled = false;
+            contactSubmitButton.innerHTML = 'Send enquiry <span aria-hidden="true">→</span>';
+        }
+    });
 
     onSnapshot(doc(db, 'site', 'home'), snapshot => {
         if (snapshot.exists() && snapshot.data().content) renderContent(snapshot.data().content);

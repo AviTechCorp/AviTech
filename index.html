@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AviTech - Tech Bender</title>
+    <meta name="description" content="AviTech bends technology to your will, building software, websites, mobile apps, and cloud solutions.">
+    <link rel="canonical" href="https://avitechcorp.github.io/AviTech/">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle Dark/Light Mode">
+        <span id="themeIcon">🌙</span>
+    </button>
+    <header>
+        <nav class="navbar" id="navbar">
+            <a href="#" class="logo"><img src="avitech.jpg" alt="AviTech Logo" class="logo-image"></a>
+            <ul class="nav-links" id="navLinks"></ul>
+            <div class="nav-search" id="navSearch">
+                <input type="search" id="siteSearchInput" class="search-input" placeholder="Search...">
+                <button class="search-btn" id="searchBtn" aria-label="Toggle search">🔍</button>
+            </div>
+            <a href="#contact" class="nav-cta" id="navigationCta">Get Started</a>
+            <a href="auth.html" class="account-link" id="accountLink">Account</a>
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation menu">☰</button>
+        </nav>
+    </header>
+    <p class="site-status" id="siteStatus" role="status" aria-live="polite" hidden></p>
+
+    <main>
+        <section class="hero" id="home">
+            <div class="hero-bg"><canvas id="particleCanvas"></canvas></div>
+            <div class="hero-content">
+                <div class="hero-badge"><span class="dot"></span><span id="heroBadge">Software Engineering Excellence</span></div>
+                <h1><span id="heroTitleLead">We </span><span class="gradient-text" id="heroTitleAccent">Bend</span><span id="heroTitleMiddle"> Technology</span><br><span id="heroTitleEnd">To Your Will</span></h1>
+                <p class="hero-slogan"><span id="typing-text"></span><span class="typing-cursor"></span></p>
+                <p class="hero-description" id="heroDescription">From concept to deployment, we craft cutting-edge software solutions that transform ideas into powerful digital experiences.</p>
+                <div class="hero-cta-group">
+                    <a href="#services" class="btn-primary" id="heroPrimaryLink">Explore Services →</a>
+                    <a href="#live-products" class="btn-secondary" id="heroSecondaryLink">View Live Products</a>
+                </div>
+            </div>
+            <div class="scroll-indicator"><span id="scrollText">Scroll to explore</span><span>↓</span></div>
+        </section>
+
+        <section class="stats"><div class="stats-grid" id="statsGrid"></div></section>
+
+        <section class="services" id="services">
+            <div class="section-header fade-in">
+                <h2><span id="servicesTitleLead">What We </span><span class="gradient-text" id="servicesTitleAccent">Build</span></h2>
+                <p id="servicesDescription">End-to-end software solutions tailored to your unique business needs</p>
+            </div>
+            <div class="services-grid" id="servicesGrid"></div>
+        </section>
+
+        <section class="live-products" id="live-products">
+            <div class="section-header fade-in">
+                <h2><span id="productsTitleLead">Live </span><span class="gradient-text" id="productsTitleAccent">Products</span></h2>
+                <p id="productsDescription">Explore our deployed software — click any product to visit it live</p>
+            </div>
+            <div class="products-grid" id="productsGrid">
+                <div class="no-results-message" id="noResultsMessage" hidden>No products found matching your search.</div>
+                <div class="no-results-message" id="noProductsMessage">No products have been published yet.</div>
+            </div>
+        </section>
+
+        <section class="tech-stack" id="tech">
+            <div class="section-header fade-in">
+                <h2><span id="technologiesTitleLead">Our </span><span class="gradient-text" id="technologiesTitleAccent">Tech Stack</span></h2>
+                <p id="technologiesDescription">We use battle-tested technologies to build robust solutions</p>
+            </div>
+            <div class="tech-grid" id="techGrid"></div>
+        </section>
+
+        <section class="process" id="process">
+            <div class="section-header fade-in">
+                <h2><span id="processTitleLead">How We </span><span class="gradient-text" id="processTitleAccent">Work</span></h2>
+                <p id="processDescription">A streamlined process from idea to launch</p>
+            </div>
+            <div class="process-steps" id="processSteps"></div>
+        </section>
+
+        <section class="cta-section" id="contact">
+            <div class="cta-bg"></div>
+            <div class="cta-content fade-in">
+                <h2><span id="contactTitleLead">Ready to </span><span class="gradient-text" id="contactTitleAccent">Bend Tech</span><span id="contactTitleEnd">?</span></h2>
+                <p id="contactDescription">Let's discuss your next project and turn your vision into reality.</p>
+                <a href="mailto:hello@avitech.dev" class="btn-primary" id="contactButton">Get In Touch →</a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-brand">
+                <a href="#" class="logo"><img src="avitech.jpg" alt="AviTech Logo" class="logo-image"></a>
+                <p id="footerDescription">Bending technology to create exceptional digital experiences. We build software that matters.</p>
+                <div class="social-links" id="footerSocials"></div>
+            </div>
+            <div class="footer-link-groups" id="footerLinkGroups"></div>
+        </div>
+        <div class="footer-bottom"><p id="footerCopyright">© 2026 AviTech. All rights reserved. Tech Bender.</p></div>
+    </footer>
+    <a href="#home" class="back-to-top" id="backToTopBtn" title="Go to top">↑</a>
+
+    <script src="script.js" defer></script>
+    <script type="module" src="site-content.js"></script>
+</body>
+</html>

@@ -1,6 +1,5 @@
 import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { ADMIN_EMAIL, auth, db } from './firebase-config.js';
+import { db } from './firebase-config.js';
 
 export const DEFAULT_SITE_CONTENT = {
     pageTitle: 'AviTech - Tech Bender',
@@ -53,7 +52,7 @@ export const DEFAULT_SITE_CONTENT = {
     products: {
         titleLead: 'Live ',
         titleAccent: 'Products',
-        description: 'Explore our deployed software — click any product to visit it live',
+        description: 'Preview our products. Register for an account to see what is available to you.',
         emptyMessage: 'No products have been published yet.',
         noResultsMessage: 'No products found matching your search.'
     },
@@ -155,6 +154,9 @@ function renderLinks(container, links, itemClass) {
 
 function renderContent(content) {
     const data = content || DEFAULT_SITE_CONTENT;
+    const productsSection = data.products.description === 'Explore our deployed software — click any product to visit it live'
+        ? { ...data.products, description: DEFAULT_SITE_CONTENT.products.description }
+        : data.products;
     const legacySocialHrefs = new Set(['https://github.com', 'https://linkedin.com', 'https://twitter.com', 'mailto:hello@avitech.dev']);
     const savedSocials = Array.isArray(data.footer.socials) ? data.footer.socials : [];
     const hasLegacySocials = savedSocials.length === legacySocialHrefs.size
@@ -186,7 +188,7 @@ function renderContent(content) {
     setText('heroSecondaryLabel', data.hero.secondaryLabel);
     document.getElementById('heroSecondaryLink').href = safeHref(data.hero.secondaryHref);
     applySectionHeader('services', data.services);
-    applySectionHeader('products', data.products);
+    applySectionHeader('products', productsSection);
     applySectionHeader('technologies', data.technologies);
     applySectionHeader('process', data.process);
     setText('noProductsMessage', data.products.emptyMessage);
@@ -295,7 +297,7 @@ function renderProduct(product, id, reviews) {
     const header = makeElement('div', 'product-header');
     header.append(makeElement('div', 'product-icon', product.icon || '🚀'));
     const status = makeElement('div', 'product-status');
-    status.append(makeElement('span', 'status-dot'), document.createTextNode('LIVE'));
+    status.append(makeElement('span', 'status-dot'), document.createTextNode('PREVIEW'));
     header.append(status);
     card.append(header, makeElement('h3', '', product.name), makeElement('p', 'product-desc', product.description || 'No description provided.'));
 
@@ -307,6 +309,11 @@ function renderProduct(product, id, reviews) {
     (Array.isArray(product.tags) ? product.tags : []).forEach(tag => tags.append(makeElement('span', 'product-tag', tag)));
     meta.append(typeLabel, tags);
     card.append(meta);
+    card.append(makeElement(
+        'span',
+        'product-access-label',
+        product.accessLevel === 'paid' ? 'Paid subscription' : 'Free account'
+    ));
 
     const rating = makeElement('div', 'product-rating');
     const average = reviews.length
@@ -320,10 +327,8 @@ function renderProduct(product, id, reviews) {
     rating.append(stars, ratingText, reviewButton);
     card.append(rating);
 
-    const link = makeElement('a', 'product-link', 'Visit Live Site →');
-    link.href = safeHref(product.link);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    const link = makeElement('a', 'product-link', 'Register to access →');
+    link.href = 'auth.html';
     card.append(link);
     return card;
 }
@@ -551,15 +556,4 @@ if (document.getElementById('navLinks')) {
         showSiteError('Live homepage updates could not be loaded. Showing the saved site copy.');
     });
 
-    onAuthStateChanged(auth, user => {
-        const accountLink = document.getElementById('accountLink');
-        if (!accountLink) return;
-        if (user && user.email?.toLowerCase() === ADMIN_EMAIL && user.emailVerified) {
-            accountLink.textContent = 'Admin';
-            accountLink.href = 'admin.html';
-        } else {
-            accountLink.textContent = 'Account';
-            accountLink.href = 'auth.html';
-        }
-    });
 }

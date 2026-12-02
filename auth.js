@@ -18,7 +18,7 @@ const resendButton = document.getElementById('resendVerification');
 let mode = 'signin';
 
 function emailActionSettings(returnPath) {
-    if (window.location.hostname !== 'avitechcorp.github.io') return undefined;
+    if (['localhost', '127.0.0.1'].includes(window.location.hostname)) return undefined;
     return { url: new URL(returnPath, window.location.href).href };
 }
 
@@ -53,7 +53,7 @@ form.addEventListener('submit', async event => {
             await sendEmailVerification(credential.user, emailActionSettings('auth.html'));
             await auth.signOut();
             setMode('signin');
-            showStatus('Account created. Check your email and verify it before signing in. The specified admin email receives admin access only after verification; all other accounts are standard user accounts.');
+            showStatus('Account created. Verify your email, then sign in to access AviTech products.');
         } else {
             const credential = await signInWithEmailAndPassword(auth, address, password.value);
             if (!credential.user.emailVerified) {
@@ -61,7 +61,7 @@ form.addEventListener('submit', async event => {
                 resendButton.hidden = false;
                 return;
             }
-            window.location.assign(credential.user.email?.toLowerCase() === 'avitechcorp6355@gmail.com' ? 'admin.html' : 'index.html');
+            window.location.assign('member.html');
         }
     } catch (error) {
         console.error('Account operation failed:', error);

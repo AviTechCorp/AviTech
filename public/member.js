@@ -33,7 +33,9 @@ function renderProduct(product, url, locked) {
     description.textContent = product.description || 'No description provided.';
     const access = document.createElement('span');
     access.className = 'product-access-label';
-    access.textContent = product.accessLevel === 'paid' ? 'Paid subscription' : 'Free account';
+    access.textContent = product.accessLevel === 'public'
+        ? 'Public · no registration'
+        : product.accessLevel === 'paid' ? 'Paid subscription' : 'Free member account';
     card.append(icon, heading, description, access);
 
     if (locked) {
@@ -80,10 +82,10 @@ async function showMemberProducts(user, isAdmin) {
         ? 'Administrator access'
         : subscriptionActive ? 'Subscription active' : 'Free account';
     document.getElementById('memberIntro').textContent = isAdmin
-        ? 'Your administrator account can access free and subscription products.'
+        ? 'Your administrator account can access public, free, and subscription products.'
         : subscriptionActive
-        ? 'Your account has access to free and subscription products.'
-        : 'Your account has access to free products. Paid products require an active subscription.';
+        ? 'Your account has access to public, free, and subscription products.'
+        : 'Your account has access to public and free products. Paid products require an active subscription.';
     memberAdminLink.hidden = !isAdmin;
     memberAccountBar.hidden = false;
     memberSignInLink.hidden = true;
@@ -108,8 +110,8 @@ async function showMemberProducts(user, isAdmin) {
     }));
     memberProductGrid.append(...cards);
     setStatus(subscriptionActive
-        ? 'Your account has access to free and subscription products.'
-        : 'Your account has access to free products. Paid products are shown as locked.');
+        ? 'Your account has access to public, free, and subscription products.'
+        : 'Your account has access to public and free products. Paid products are shown as locked.');
 }
 
 document.getElementById('memberSignOut').addEventListener('click', async () => {

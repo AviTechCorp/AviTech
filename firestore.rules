@@ -22,6 +22,7 @@ service cloud.firestore {
     function canAccessProductLink(productId) {
       let productPath = /databases/$(database)/documents/products/$(productId);
       return isVerifiedAdmin()
+        || (exists(productPath) && get(productPath).data.accessLevel == 'public')
         || (isVerifiedUser()
           && exists(productPath)
           && (get(productPath).data.accessLevel == 'free'
@@ -62,7 +63,7 @@ service cloud.firestore {
         && request.resource.data.rating <= 5
         && request.resource.data.icon is string
         && request.resource.data.icon.size() <= 8
-        && request.resource.data.accessLevel in ['free', 'paid']
+        && request.resource.data.accessLevel in ['public', 'free', 'paid']
         && request.resource.data.updatedAt is timestamp;
       allow delete: if isVerifiedAdmin();
     }

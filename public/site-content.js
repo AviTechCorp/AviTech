@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, getDoc, onSnapshot, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { db } from './firebase-config.js';
 
 export const DEFAULT_SITE_CONTENT = {
@@ -52,7 +52,7 @@ export const DEFAULT_SITE_CONTENT = {
     products: {
         titleLead: 'Live ',
         titleAccent: 'Products',
-        description: 'Preview our products. Register for an account to see what is available to you.',
+        description: 'Some products are available without registration; sign in to access member-only products.',
         emptyMessage: 'No products have been published yet.',
         noResultsMessage: 'No products found matching your search.'
     },
@@ -290,14 +290,14 @@ const productTypeLabels = {
     other: ['⚡', 'Other']
 };
 
-function renderProduct(product, id, reviews) {
+function renderProduct(product, id, reviews, publicLink) {
     const card = makeElement('article', 'product-card fade-in visible');
     card.dataset.productId = id;
     card.dataset.rating = product.rating || 0;
     const header = makeElement('div', 'product-header');
     header.append(makeElement('div', 'product-icon', product.icon || '🚀'));
     const status = makeElement('div', 'product-status');
-    status.append(makeElement('span', 'status-dot'), document.createTextNode('PREVIEW'));
+    status.append(makeElement('span', 'status-dot'), document.createTextNode(product.accessLevel === 'public' ? 'PUBLIC' : 'PREVIEW'));
     header.append(status);
     card.append(header, makeElement('h3', '', product.name), makeElement('p', 'product-desc', product.description || 'No description provided.'));
 
@@ -312,7 +312,9 @@ function renderProduct(product, id, reviews) {
     card.append(makeElement(
         'span',
         'product-access-label',
-        product.accessLevel === 'paid' ? 'Paid subscription' : 'Free account'
+        product.accessLevel === 'public'
+            ? 'Public · no registration'
+            : product.accessLevel === 'paid' ? 'Paid subscription' : 'Free member account'
     ));
 
     const rating = makeElement('div', 'product-rating');
@@ -327,14 +329,31 @@ function renderProduct(product, id, reviews) {
     rating.append(stars, ratingText, reviewButton);
     card.append(rating);
 
-    const link = makeElement('a', 'product-link', 'Register to access →');
-    link.href = 'auth.html';
-    card.append(link);
+    if (product.accessLevel === 'public') {
+        if (typeof publicLink === 'string' && publicLink) {
+            const link = makeElement('a', 'product-link', 'Open website →');
+            link.href = publicLink;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            card.append(link);
+        } else {
+            const message = publicLink === undefined ? 'Loading public link…' : 'Public link unavailable';
+            const unavailable = makeElement('span', 'product-link product-link-disabled', message);
+            unavailable.setAttribute('aria-disabled', 'true');
+            card.append(unavailable);
+        }
+    } else {
+        const link = makeElement('a', 'product-link', 'Register to access →');
+        link.href = 'auth.html';
+        card.append(link);
+    }
     return card;
 }
 
 let productsForDisplay = [];
 let reviewsForDisplay = [];
+let publicProductLinks = new Map();
+let publicLinkLoadId = 0;
 
 function renderProductGrid() {
     const grid = document.getElementById('productsGrid');
@@ -342,16 +361,39 @@ function renderProductGrid() {
     grid.querySelectorAll('.product-card').forEach(card => card.remove());
     productsForDisplay.forEach(product => {
         const reviews = reviewsForDisplay.filter(review => review.productId === product.id);
-        grid.insertBefore(renderProduct(product.data, product.id, reviews), emptyMessage);
+        grid.insertBefore(renderProduct(product.data, product.id, reviews, publicProductLinks.get(product.id)), emptyMessage);
     });
     emptyMessage.hidden = productsForDisplay.length > 0;
     window.dispatchEvent(new CustomEvent('avitech-content-ready'));
 }
 
+function loadPublicProductLinks() {
+    const loadId = ++publicLinkLoadId;
+    publicProductLinks = new Map();
+    const publicProducts = productsForDisplay.filter(product => product.data.accessLevel === 'public');
+    renderProductGrid();
+    if (publicProducts.length === 0) return;
+
+    Promise.all(publicProducts.map(async product => {
+        const snapshot = await getDoc(doc(db, 'productLinks', product.id));
+        return [product.id, snapshot.exists() ? snapshot.data().url : null];
+    })).then(entries => {
+        if (loadId !== publicLinkLoadId) return;
+        publicProductLinks = new Map(entries);
+        renderProductGrid();
+    }).catch(error => {
+        if (loadId !== publicLinkLoadId) return;
+        console.error('Could not load public product links from Firebase:', error);
+        publicProductLinks = new Map(publicProducts.map(product => [product.id, null]));
+        renderProductGrid();
+        showSiteError('Public product links could not be loaded. Please try again later.');
+    });
+}
+
 function subscribeToProducts() {
     onSnapshot(collection(db, 'products'), products => {
         productsForDisplay = products.docs.map(product => ({ id: product.id, data: product.data() }));
-        renderProductGrid();
+        loadPublicProductLinks();
     }, error => {
         console.error('Could not load published products from Firebase:', error);
         showSiteError('Live products could not be loaded. Please try again later.');
